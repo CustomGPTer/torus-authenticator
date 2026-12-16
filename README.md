@@ -6,6 +6,8 @@
 
 <p align="center"><a href="https://torusapps.com/torus-authenticator/"><b>Download Torus Authenticator APK</b></a> &nbsp;·&nbsp; <a href="https://torusapps.com/apps/">All Torus apps</a> &nbsp;·&nbsp; <a href="https://torusapps.com/torus-authenticator/privacy/">Privacy policy</a></p>
 
+<p align="center"><img src="screens/torus-authenticator-1.webp" width="220" alt="Your login codes, with the time left on each"> <img src="screens/torus-authenticator-2.webp" width="220" alt="Enter a setup key"> <img src="screens/torus-authenticator-3.webp" width="220" alt="Backup"></p>
+
 ## About Torus Authenticator
 
 Torus Authenticator makes the codes that websites ask for at sign-in when two-step verification is on. Scan the QR code a website shows, and a fresh code is ready every 30 seconds.
