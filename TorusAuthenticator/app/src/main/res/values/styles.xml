@@ -1,0 +1,11 @@
+<resources>
+    <style name="TorusTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#0A1425</item>
+        <item name="android:colorAccent">#70C9FF</item>
+        <item name="android:statusBarColor">#0A1425</item>
+        <item name="android:navigationBarColor">#0A1425</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

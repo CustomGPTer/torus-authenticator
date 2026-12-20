@@ -8,6 +8,29 @@
 
 <p align="center"><img src="screens/torus-authenticator-1.webp" width="220" alt="Your login codes, with the time left on each"> <img src="screens/torus-authenticator-2.webp" width="220" alt="Enter a setup key"> <img src="screens/torus-authenticator-3.webp" width="220" alt="Backup"></p>
 
+## Open source
+
+Torus Authenticator is free and open source under the [GNU GPL version 3](LICENSE), with the additional terms in [NOTICE](NOTICE). Anyone can read the code, check what it does and build it themselves.
+
+- **Source code:** the [`TorusAuthenticator/`](TorusAuthenticator/) folder.
+- **How it is secured:** [SECURITY.md](SECURITY.md) explains what it protects against and how.
+- **Every release is checked:** the [Verify release](../../actions/workflows/verify.yml) workflow builds Torus Authenticator from this code and confirms the published APK matches it file for file (apart from its signature).
+- **Forks are welcome,** but they must keep the credit "Based on Torus Authenticator by Jonathan Jackson – torusapps.com" in their About screen, use their own name and icon, and stay under GPL-3.0.
+- **Questions and ideas:** [Torus Apps community](https://github.com/CustomGPTer/torus-community/discussions).
+
+### Build it yourself
+
+JDK 21 and the Android SDK:
+
+```
+cd TorusAuthenticator
+echo "sdk.dir=/path/to/android-sdk" > local.properties
+./gradlew assembleRelease
+python3 ../.github/verify_apk.py TorusAuthenticator.apk app/build/outputs/apk/release/TorusAuthenticator-release-unsigned.apk
+```
+
+Without the signing files the build is left unsigned. The last line compares your build with an APK downloaded from torusapps.com or the Releases page.
+
 ## About Torus Authenticator
 
 Torus Authenticator makes the codes that websites ask for at sign-in when two-step verification is on. Scan the QR code a website shows, and a fresh code is ready every 30 seconds.

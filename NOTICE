@@ -1,0 +1,32 @@
+Torus Authenticator
+Copyright (C) 2026 Jonathan Jackson – torusapps.com
+
+Torus Authenticator is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License, version 3 only (GPL-3.0-only),
+as published by the Free Software Foundation, together with the additional
+terms below. See LICENSE for the full licence text.
+
+Additional terms under section 7 of the GNU GPL version 3
+
+1. Attribution (section 7(b)). Every copy and every modified version must
+   keep this credit, visible to users in the app's About screen or its
+   legal notices screen:
+
+       "Based on Torus Authenticator by Jonathan Jackson – torusapps.com"
+
+   This notice and the copyright and licence header at the top of each
+   source file must also be kept.
+
+2. Modified versions (section 7(c)). A modified version must be clearly
+   marked as changed from the original and must not claim to be the
+   original Torus Authenticator or to come from Torus Apps.
+
+3. Names and logos (section 7(e)). This licence grants no rights to the
+   "Torus" or "Torus Apps" names, the Torus Authenticator name or icon, or any Torus
+   logo. A modified version must use a different name and icon.
+
+Bundled third-party components keep their own licences, listed in the
+project's licence notices.
+
+Source code: https://github.com/CustomGPTer/torus-authenticator
+Official app: https://torusapps.com/

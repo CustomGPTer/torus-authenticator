@@ -1,0 +1,14 @@
+Torus Authenticator
+Developed by Jonathan Jackson ©
+
+Kotlin standard library 2.0.21
+Copyright 2010–2024 JetBrains s.r.o. and Kotlin contributors
+Apache License, Version 2.0. See Apache-2.0.txt.
+
+ZXing core 3.5.3
+Copyright ZXing authors and contributors
+Apache License, Version 2.0. See Apache-2.0.txt.
+
+Bouncy Castle 1.87
+Copyright The Legion of the Bouncy Castle Inc.
+Bouncy Castle MIT-style licence. See BouncyCastle-LICENSE.txt.
