@@ -28,6 +28,10 @@ jobs:
       - name: Build from source (unsigned)
         working-directory: TorusAuthenticator
         run: |
+          # Releases up to this one were tagged with an out-of-date Gradle download
+          # checksum. Take only the wrapper settings from main (build tool, not app code).
+          git fetch -q --depth=1 origin main
+          git checkout origin/main -- gradle/wrapper/gradle-wrapper.properties
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
