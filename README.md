@@ -63,6 +63,7 @@ It has no internet permission, so your accounts can't leave the phone through th
 - **Official download:** [torusapps.com/torus-authenticator](https://torusapps.com/torus-authenticator/), with the app's release notes and privacy X-ray.
 - **From GitHub:** the APK is attached to each release on the [Releases page](https://github.com/CustomGPTer/torus-authenticator/releases).
 - **Needs:** Android 11 or later. **Works on:** phones, tablets, foldables.
+- **On Appteka:** Torus Apps is [user number 605689](https://appteka.store/profile/605689). That account belongs to Jonathan Jackson, who made this app.
 - **Updates:** the free [Torus Apps](https://torusapps.com/torusapps/) app installs every Torus app and keeps them up to date.
 
 ## Privacy
