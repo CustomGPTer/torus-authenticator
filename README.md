@@ -43,6 +43,7 @@ It has no internet permission, so your accounts can't leave the phone through th
 - **Steam Guard:** Five-character Steam codes.
 - **Groups and favourites:** Sort accounts into work, personal or any group you name, and search them.
 - **Hide codes until tapped:** For when someone might be looking over your shoulder.
+- **Eight languages:** English, French, Spanish, German, Portuguese (Brazil), Russian, Hindi and Simplified Chinese. It follows your phone, or pick one in Settings > Language.
 
 ### Moving in
 

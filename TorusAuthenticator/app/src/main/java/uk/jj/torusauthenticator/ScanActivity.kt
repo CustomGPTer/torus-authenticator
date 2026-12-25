@@ -87,6 +87,11 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
     private var cameraOrientation = 0
     private var cameraRegion: ScanRegion? = null
 
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        Str.apply(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -112,17 +117,17 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setBackgroundColor(0xe60a1425.toInt())
         }
-        bar.addView(Button(this).apply { text = "Cancel"; setOnClickListener { finish() } })
+        bar.addView(Button(this).apply { text = Str.t(R.string.cancel); setOnClickListener { finish() } })
         bar.addView(TextView(this).apply {
-            text = "Scan a setup QR"; textSize = 18f
+            text = Str.t(R.string.scan_a_setup_qr); textSize = 18f
             gravity = Gravity.CENTER
         }, LinearLayout.LayoutParams(0, -2, 1f))
-        flash = Button(this).apply { text = "Torch"; isEnabled = false; setOnClickListener { toggleTorch() } }
+        flash = Button(this).apply { text = Str.t(R.string.torch); isEnabled = false; setOnClickListener { toggleTorch() } }
         bar.addView(flash)
         shell.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         message = TextView(this).apply {
             gravity = Gravity.CENTER
-            text = "Fit the QR code inside the frame."
+            text = Str.t(R.string.fit_the_qr_code_inside_the)
             setPadding(dp(20), dp(16), dp(20), dp(16))
             setBackgroundColor(0xe60a1425.toInt())
         }
@@ -168,7 +173,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
         if (request != 10) return
         requestingPermission = false
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) preview.surfaceTexture?.let(::startCamera)
-        else message.text = "Camera permission is needed to scan. You can add accounts from a file or use manual setup."
+        else message.text = Str.t(R.string.camera_permission_is_needed_to_scan)
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) = startCamera(surface)
@@ -216,7 +221,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             readFrame(opened)
         }.onFailure {
             releaseCamera()
-            message.text = "The camera is unavailable. Try a saved QR image or manual setup."
+            message.text = Str.t(R.string.the_camera_is_unavailable_try_a)
         }
     }
 
@@ -266,7 +271,7 @@ class ScanActivity : Activity(), TextureView.SurfaceTextureListener {
             parameters.flashMode = if (torch) Camera.Parameters.FLASH_MODE_OFF else Camera.Parameters.FLASH_MODE_TORCH
             opened.parameters = parameters
             torch = !torch
-            flash.text = if (torch) "Torch on" else "Torch"
+            flash.text = if (torch) Str.t(R.string.torch_on) else Str.t(R.string.torch)
         }
     }
 

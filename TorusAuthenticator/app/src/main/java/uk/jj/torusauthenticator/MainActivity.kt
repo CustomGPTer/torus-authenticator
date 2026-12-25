@@ -48,17 +48,14 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
 import javax.crypto.AEADBadTagException
 
 class MainActivity : Activity() {
-    private enum class Tab(val title: String, val symbol: String) {
-        CODES("Codes", "◉"), GROUPS("Groups", "▤"), BACKUP("Backup", "⇧"), SETTINGS("Settings", "⚙")
+    private enum class Tab(val label: Int, val symbol: String) {
+        CODES(R.string.tab_codes, "◉"), GROUPS(R.string.tab_groups, "▤"), BACKUP(R.string.tab_backup, "⇧"), SETTINGS(R.string.settings, "⚙")
     }
     private enum class Picker(val code: Int) { CAMERA(11), IMAGE(12), IMPORT(13), EXPORT(14), FOLDER(15) }
     private data class PickerResult(val kind: Picker, val intent: Intent)
@@ -136,6 +133,11 @@ class MainActivity : Activity() {
                 updateCodes()
             }
         }
+    }
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        Str.apply(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -250,7 +252,7 @@ class MainActivity : Activity() {
             val token = exportToken
             if (uri == null || token == null || !runCatching { folders.selectManual(token, uri, data.flags) }.getOrDefault(false)) {
                 token?.let(::finishExport)
-                note("The selected folder could not be saved for this download. Start a new download from Backup.")
+                note(Str.t(R.string.the_selected_folder_could_not_be))
                 return
             }
         }
@@ -368,18 +370,19 @@ class MainActivity : Activity() {
         }
         for (item in Tab.entries) {
             val control = TextView(this).apply {
-                text = item.symbol + "\n" + item.title
+                text = item.symbol + "\n" + Str.t(item.label)
                 setTextColor(if (tab == item) palette.accent else palette.muted)
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setTypeface(null, if (tab == item) Typeface.BOLD else Typeface.NORMAL)
                 minHeight = dp(62)
                 isSelected = tab == item
-                contentDescription = item.title
+                contentDescription = Str.t(item.label)
                 setOnClickListener {
                     if (tab != item) { hideKeyboard(); tab = item; render() }
                 }
                 isFocusable = true
+                fitWord(Str.t(item.label), (resources.displayMetrics.widthPixels - surface.paddingLeft - surface.paddingRight) / Tab.entries.size - dp(2))
             }
             nav.addView(control, LinearLayout.LayoutParams(0, -1, 1f))
         }
@@ -393,7 +396,7 @@ class MainActivity : Activity() {
         val mark = ImageView(this).apply { setImageResource(R.drawable.torus_mark) }
         intro.addView(mark, LinearLayout.LayoutParams(dp(170), dp(170)))
         intro.addView(text("Torus Authenticator", 32, true).apply { gravity = Gravity.CENTER })
-        intro.addView(text("Privacy by design", 16, color = palette.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0) })
+        intro.addView(text(Str.t(R.string.privacy_by_design), 16, color = palette.muted).apply { gravity = Gravity.CENTER; setPadding(0, dp(7), 0, 0) })
         surface.addView(intro, FrameLayout.LayoutParams(-1, -1))
         mark.alpha = .35f
         mark.scaleX = .84f
@@ -410,44 +413,44 @@ class MainActivity : Activity() {
         val mark = ImageView(this).apply { setImageResource(R.drawable.torus_mark) }
         card.addView(mark, LinearLayout.LayoutParams(dp(106), dp(106)))
         val fresh = !store.exists()
-        card.addView(text(if (fresh) "Protect your codes" else "Torus is locked", 30, true).apply { gravity = Gravity.CENTER })
-        card.addView(text(if (fresh) "Create a PIN with at least six digits." else "Use your app PIN or enrolled biometric.", 15, color = palette.muted)
+        card.addView(text(if (fresh) Str.t(R.string.protect_your_codes) else Str.t(R.string.torus_is_locked), 30, true).apply { gravity = Gravity.CENTER })
+        card.addView(text(if (fresh) Str.t(R.string.create_a_pin_with_at_least) else Str.t(R.string.use_your_app_pin_or_enrolled), 15, color = palette.muted)
             .apply { gravity = Gravity.CENTER; setPadding(0, dp(9), 0, dp(16)) })
-        val pin = field("App PIN", secret = true, number = true, length = 32)
+        val pin = field(Str.t(R.string.app_pin), secret = true, number = true, length = 32)
         card.addView(pin, LinearLayout.LayoutParams(-1, -2))
-        val confirmation = if (fresh) field("Confirm PIN", secret = true, number = true, length = 32).also {
+        val confirmation = if (fresh) field(Str.t(R.string.confirm_pin), secret = true, number = true, length = 32).also {
             card.addView(it, LinearLayout.LayoutParams(-1, -2))
         } else null
-        card.addView(button(if (fresh) "Create vault" else "Unlock", true) {
+        card.addView(button(if (fresh) Str.t(R.string.create_vault) else Str.t(R.string.unlock), true) {
             val value = take(pin)
             val repeat = confirmation?.let(::take)
             if (!validPin(value) || (repeat != null && !value.contentEquals(repeat))) {
                 value.fill(' '); repeat?.fill(' ')
-                note(if (fresh) "Enter the same PIN twice, using at least six digits." else "Enter your app PIN.")
+                note(if (fresh) Str.t(R.string.enter_the_same_pin_twice_using) else Str.t(R.string.enter_your_app_pin))
             } else {
                 repeat?.fill(' ')
                 val wait = store.waitSeconds()
                 if (wait > 0 && !fresh) {
                     value.fill(' ')
-                    note("Try again in $wait seconds.")
-                } else work("Unlocking vault…", release = { it.first.fill(0); it.second.target?.key?.fill(0) }, action = {
+                    note(Str.q(R.plurals.try_again_seconds, wait.toInt(), wait))
+                } else work(Str.t(R.string.unlocking_vault), release = { it.first.fill(0); it.second.target?.key?.fill(0) }, action = {
                     try { if (fresh) store.create(value) else store.unlockPin(value) } finally { value.fill(' ') }
                 }, success = ::opened, failure = {
                     val seconds = store.waitSeconds()
                     when {
-                        seconds > 0 -> "Try again in $seconds seconds."
-                        it is AEADBadTagException -> "That PIN did not unlock the vault."
-                        else -> "The vault could not be opened."
+                        seconds > 0 -> Str.q(R.plurals.try_again_seconds, seconds.toInt(), seconds)
+                        it is AEADBadTagException -> Str.t(R.string.that_pin_did_not_unlock_the)
+                        else -> Str.t(R.string.the_vault_could_not_be_opened)
                     }
                 })
             }
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
-        if (!fresh && canUseBiometric() && store.biometricEnabled()) card.addView(button("Use biometric unlock") { biometricUnlock() })
-        if (!fresh) card.addView(button("Forgot your PIN?") {
-            message("Recover on another device",
-                "An encrypted Torus backup can be opened with its backup password. Keep this installation until you have checked the recovered codes on another device.")
+        if (!fresh && canUseBiometric() && store.biometricEnabled()) card.addView(button(Str.t(R.string.use_biometric_unlock)) { biometricUnlock() })
+        if (!fresh) card.addView(button(Str.t(R.string.forgot_your_pin)) {
+            message(Str.t(R.string.recover_on_another_device),
+                Str.t(R.string.an_encrypted_torus_backup_can_be))
         })
-        if (busy) card.addView(text("Working…", 14, color = palette.accent))
+        if (busy) card.addView(text(Str.t(R.string.working), 14, color = palette.accent))
         panel.addView(card, LinearLayout.LayoutParams(minOf(resources.displayMetrics.widthPixels - dp(48), dp(440)), -2))
         scroller.addView(panel)
         surface.addView(scroller)
@@ -470,7 +473,7 @@ class MainActivity : Activity() {
         val expected = generation
         val prompt = BiometricPrompt.Builder(this).setTitle(title)
             .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButton("Cancel", mainExecutor) { _, _ -> signal.cancel() }.build()
+            .setNegativeButton(Str.t(R.string.cancel), mainExecutor) { _, _ -> signal.cancel() }.build()
         try {
             prompt.authenticate(BiometricPrompt.CryptoObject(cipher), signal, mainExecutor,
                 object : BiometricPrompt.AuthenticationCallback() {
@@ -487,69 +490,69 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             if (biometricSignal === signal) biometricSignal = null
             cancelled()
-            note("Biometric authentication is unavailable.")
+            note(Str.t(R.string.biometric_authentication_is_unavailable))
         }
     }
 
     private fun biometricUnlock() {
         val prepared = runCatching(store::prepareBiometric).getOrElse {
-            note("Use your PIN. Biometric unlock can be set up again in Settings.")
+            note(Str.t(R.string.use_your_pin_biometric_unlock_can))
             return
         }
-        biometric("Unlock Torus Authenticator", prepared.cipher) { cipher ->
-            work("Unlocking vault…", release = { it.first.fill(0); it.second.target?.key?.fill(0) },
+        biometric(Str.t(R.string.unlock_torus_authenticator), prepared.cipher) { cipher ->
+            work(Str.t(R.string.unlocking_vault), release = { it.first.fill(0); it.second.target?.key?.fill(0) },
                 action = { store.unlockBiometric(prepared, cipher) }, success = ::opened)
         }
     }
 
     private fun biometricSetting() {
-        reauthenticate("Change biometric unlock") {
+        reauthenticate(Str.t(R.string.change_biometric_unlock)) {
             if (store.biometricEnabled()) {
-                runCatching(store::disableBiometric).onSuccess { render(); note("Biometric unlock disabled.") }
-                    .onFailure { note("Could not disable biometric unlock.") }
+                runCatching(store::disableBiometric).onSuccess { render(); note(Str.t(R.string.biometric_unlock_disabled)) }
+                    .onFailure { note(Str.t(R.string.could_not_disable_biometric_unlock)) }
             } else if (canUseBiometric()) {
                 val setup = runCatching(store::newBiometric).getOrNull()
-                if (setup == null) note("Biometric setup is unavailable.")
-                else biometric("Enable biometric unlock", setup.cipher, { store.discardBiometric(setup.alias) }) { cipher ->
+                if (setup == null) note(Str.t(R.string.biometric_setup_is_unavailable))
+                else biometric(Str.t(R.string.enable_biometric_unlock), setup.cipher, { store.discardBiometric(setup.alias) }) { cipher ->
                     val key = sessionKey
                     if (key != null) runCatching { store.finishBiometric(setup.alias, cipher, key) }
-                        .onSuccess { render(); note("Biometric unlock enabled.") }
-                        .onFailure { store.discardBiometric(setup.alias); note("Could not enable biometric unlock.") }
+                        .onSuccess { render(); note(Str.t(R.string.biometric_unlock_enabled)) }
+                        .onFailure { store.discardBiometric(setup.alias); note(Str.t(R.string.could_not_enable_biometric_unlock)) }
                     else store.discardBiometric(setup.alias)
                 }
             } else {
-                message("Strong biometrics unavailable", "Set up a supported fingerprint or strong face unlock in Android Settings.")
+                message(Str.t(R.string.strong_biometrics_unavailable), Str.t(R.string.set_up_a_supported_fingerprint_or))
             }
         }
     }
 
     private fun reauthenticate(title: String, action: () -> Unit) {
-        val pin = field("App PIN", secret = true, number = true, length = 32)
-        form(title, column().apply { addView(pin) }, "Confirm") { dialog ->
+        val pin = field(Str.t(R.string.app_pin), secret = true, number = true, length = 32)
+        form(title, column().apply { addView(pin) }, Str.t(R.string.confirm)) { dialog ->
             val input = take(pin)
-            if (!validPin(input)) { input.fill(' '); note("Enter your app PIN."); return@form }
+            if (!validPin(input)) { input.fill(' '); note(Str.t(R.string.enter_your_app_pin)); return@form }
             val wait = store.waitSeconds()
-            if (wait > 0) { input.fill(' '); note("Try again in $wait seconds."); return@form }
+            if (wait > 0) { input.fill(' '); note(Str.q(R.plurals.try_again_seconds, wait.toInt(), wait)); return@form }
             dialog.dismiss()
-            work("Checking PIN…", release = { it.first.fill(0); it.second.target?.key?.fill(0) }, action = {
+            work(Str.t(R.string.checking_pin), release = { it.first.fill(0); it.second.target?.key?.fill(0) }, action = {
                 try { store.unlockPin(input) } finally { input.fill(' ') }
             }, success = {
                 it.first.fill(0)
                 it.second.target?.key?.fill(0)
                 action()
-            }, failure = { "The PIN could not be verified." })
+            }, failure = { Str.t(R.string.the_pin_could_not_be_verified) })
         }
     }
 
     private fun codesScreen(area: LinearLayout) {
         val heading = row()
         val words = column()
-        words.addView(text("Authenticator", 30, true))
-        words.addView(text("Login codes", 14, color = palette.muted))
+        words.addView(text(Str.t(R.string.authenticator), 30, true))
+        words.addView(text(Str.t(R.string.login_codes), 14, color = palette.muted))
         heading.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
-        heading.addView(button("+ Add", true) { addMenu() })
+        heading.addView(button(Str.t(R.string.add), true) { addMenu() })
         area.addView(heading)
-        val automaticTime = button("Automatic time is off. Time-based codes may be wrong. Open date and time settings.") {
+        val automaticTime = button(Str.t(R.string.automatic_time_is_off_time_based)) {
             launchSystem(Intent(Settings.ACTION_DATE_SETTINGS))
         }
         clockNotice = automaticTime
@@ -563,7 +566,7 @@ class MainActivity : Activity() {
             area.addView(hint, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) })
             refreshBackupNotice()
             val tools = row().apply { setPadding(0, dp(12), 0, dp(8)) }
-            val search = field("Search sites or accounts", length = 160)
+            val search = field(Str.t(R.string.search_sites_or_accounts), length = 160)
             search.setSingleLine(true)
             search.setText(query)
             search.addTextChangedListener(object : android.text.TextWatcher {
@@ -576,11 +579,11 @@ class MainActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) = Unit
             })
             tools.addView(search, LinearLayout.LayoutParams(0, -2, 1f))
-            tools.addView(button("Sort") { chooseSort() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
+            tools.addView(button(Str.t(R.string.sort)) { chooseSort() }, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = dp(8) })
             area.addView(tools)
         }
         groupFilter?.let {
-            area.addView(button("Group · $it    ×") { groupFilter = null; render() })
+            area.addView(button(Str.f(R.string.group, it)) { groupFilter = null; render() })
         }
         codesList = column().also(area::addView)
         populateCodes()
@@ -602,14 +605,14 @@ class MainActivity : Activity() {
         }
         if (sorted.isEmpty()) {
             val empty = card()
-            empty.addView(text(if (data.accounts.isEmpty()) "Add your first account" else "No matching accounts", 22, true))
-            empty.addView(text(if (data.accounts.isEmpty()) "Scan the setup QR from a website or import an existing authenticator backup."
-                else "Try a different account name, site or group.", 15, color = palette.muted))
-            if (data.accounts.isEmpty()) empty.addView(button("Set up an account", true, ::addMenu))
+            empty.addView(text(if (data.accounts.isEmpty()) Str.t(R.string.add_your_first_account) else Str.t(R.string.no_matching_accounts), 22, true))
+            empty.addView(text(if (data.accounts.isEmpty()) Str.t(R.string.scan_the_setup_qr_from_a)
+                else Str.t(R.string.try_a_different_account_name_site), 15, color = palette.muted))
+            if (data.accounts.isEmpty()) empty.addView(button(Str.t(R.string.set_up_an_account), true, ::addMenu))
             addCard(list, empty)
         }
         sorted.take(visibleAccounts).forEach { addCard(list, tile(it)) }
-        if (sorted.size > visibleAccounts) list.addView(button("Show more accounts") {
+        if (sorted.size > visibleAccounts) list.addView(button(Str.t(R.string.show_more_accounts)) {
             visibleAccounts += 60
             populateCodes()
         })
@@ -626,8 +629,8 @@ class MainActivity : Activity() {
         if (account.issuer.isNotBlank() && account.name.isNotBlank() && !account.name.equals(account.issuer, true))
             titles.addView(text(account.name, 13, color = palette.muted))
         val supporting = when {
-            account.kind == Kind.HOTP -> "Counter-based"
-            account.kind == Kind.STEAM -> "Steam Guard"
+            account.kind == Kind.HOTP -> Str.t(R.string.counter_based)
+            account.kind == Kind.STEAM -> Str.t(R.string.steam_guard)
             account.group.isNotBlank() -> account.group
             else -> null
         }
@@ -635,8 +638,8 @@ class MainActivity : Activity() {
         info.addView(titles, LinearLayout.LayoutParams(0, -2, 1f))
         info.addView(button(if (account.favourite) "★" else "☆") {
             updateAccount(account.copy(favourite = !account.favourite))
-        }.apply { contentDescription = if (account.favourite) "Remove from favourites" else "Add to favourites" })
-        info.addView(button("⋯") { accountMenu(account) }.apply { contentDescription = "Actions for " + account.label })
+        }.apply { contentDescription = if (account.favourite) Str.t(R.string.remove_from_favourites) else Str.t(R.string.add_to_favourites) })
+        info.addView(button("⋯") { accountMenu(account) }.apply { contentDescription = Str.f(R.string.actions_for, account.label) })
         card.addView(info)
         val codeRow = row().apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(if (compact) 3 else 8), 0, 0) }
         val code = text("••• •••", if (compact) 26 else 33, true, palette.accent).apply {
@@ -659,7 +662,7 @@ class MainActivity : Activity() {
             else copy(Otp.generate(active, Otp.movingFactor(active, System.currentTimeMillis())))
         }
         codeRow.addView(code, LinearLayout.LayoutParams(0, -2, 1f))
-        if (account.kind == Kind.HOTP) codeRow.addView(button("Copy") { hotpMenu(account) })
+        if (account.kind == Kind.HOTP) codeRow.addView(button(Str.t(R.string.copy)) { hotpMenu(account) })
         codeRow.addView(ring, LinearLayout.LayoutParams(dp(46), dp(46)))
         card.addView(codeRow)
         card.addView(next)
@@ -674,10 +677,10 @@ class MainActivity : Activity() {
         val loaded = local ?: return
         val last = backup.verifiedAt()
         val reminder = when {
-            last == 0L -> "Set up your first encrypted backup"
+            last == 0L -> Str.t(R.string.set_up_your_first_encrypted_backup)
             loaded.target?.let { backup.issue(it.id) } == true || backup.verifiedRevision() < loaded.revision ->
-                "Some changes are waiting for backup"
-            System.currentTimeMillis() - last >= 30L * 24 * 60 * 60 * 1000 -> "Your last verified backup is over 30 days old"
+                Str.t(R.string.some_changes_are_waiting_for_backup)
+            System.currentTimeMillis() - last >= 30L * 24 * 60 * 60 * 1000 -> Str.t(R.string.your_last_verified_backup_is_over)
             else -> null
         }
         hint.text = reminder.orEmpty()
@@ -704,15 +707,15 @@ class MainActivity : Activity() {
                 tile.factor = null
                 tile.next.text = ""
                 tile.value.text = if (account.digits == 8) "•••• ••••" else if (account.digits == 5) "•••••" else "••• •••"
-                tile.value.contentDescription = "Reveal code for " + account.label
+                tile.value.contentDescription = Str.f(R.string.reveal_code_for, account.label)
                 tile.next.visibility = View.GONE
                 continue
             }
             if (tile.factor != factor) {
                 val current = Otp.generate(account, factor)
                 tile.value.text = spaced(current)
-                tile.value.contentDescription = "Code for " + account.label + " " + current.toList().joinToString(" ") + ". Tap to copy."
-                if (!hotp) tile.next.text = "Next · " + spaced(Otp.generate(account, factor + 1u)) + "  ·  waits for rollover"
+                tile.value.contentDescription = Str.f(R.string.code_for_tap_to_copy, account.label, current.toList().joinToString(" "))
+                if (!hotp) tile.next.text = Str.f(R.string.next_waits_for_rollover, spaced(Otp.generate(account, factor + 1u)))
                 tile.factor = factor
             }
             tile.next.visibility = if (!hotp && remaining <= 5) View.VISIBLE else View.GONE
@@ -723,10 +726,10 @@ class MainActivity : Activity() {
 
     private fun hotpMenu(account: Account) {
         val current = local?.data?.accounts?.firstOrNull { it.id == account.id } ?: return
-        choose("Counter-based code", arrayOf("Copy and advance", "Copy current")) { index ->
+        choose(Str.t(R.string.counter_based_code), arrayOf(Str.t(R.string.copy_and_advance), Str.t(R.string.copy_current))) { index ->
             val code = Otp.generate(current, current.counter)
             if (index == 1) copy(code)
-            else if (current.counter == ULong.MAX_VALUE) note("The counter has reached its maximum.")
+            else if (current.counter == ULong.MAX_VALUE) note(Str.t(R.string.the_counter_has_reached_its_maximum))
             else updateAccount(current.copy(counter = current.counter + 1u)) { copy(code) }
         }
     }
@@ -743,7 +746,7 @@ class MainActivity : Activity() {
         marker = ClipMarker(id, expiry)
         prefs.edit().putString("clipboard-id", id).putLong("clipboard-expiry", expiry).apply()
         main.postDelayed(::clearExpiredClip, 30_000)
-        note("Copied. Clears after 30 seconds when Torus can check the clipboard.")
+        note(Str.t(R.string.copied_clears_after_30_seconds_when))
     }
 
     private fun clearExpiredClip() {
@@ -758,7 +761,7 @@ class MainActivity : Activity() {
     }
 
     private fun chooseSort() {
-        choose("Sort codes", arrayOf("Service A–Z", "Account A–Z", "Newest first")) { index ->
+        choose(Str.t(R.string.sort_codes), arrayOf(Str.t(R.string.service_a_z), Str.t(R.string.account_a_z), Str.t(R.string.newest_first))) { index ->
             storedSort = index
             populateCodes()
         }
@@ -766,17 +769,17 @@ class MainActivity : Activity() {
 
     private fun groupsScreen(area: LinearLayout) {
         val loaded = local ?: return
-        title(area, "Groups", "Organise accounts by work, personal or any name you choose.")
-        area.addView(button("+ New group", true) { editGroup(null) })
-        area.addView(button("All codes  ·  " + loaded.data.accounts.size) { groupFilter = null; tab = Tab.CODES; render() })
+        title(area, Str.t(R.string.tab_groups), Str.t(R.string.organise_accounts_by_work_personal_or))
+        area.addView(button(Str.t(R.string.new_group), true) { editGroup(null) })
+        area.addView(button(Str.f(R.string.all_codes, loaded.data.accounts.size)) { groupFilter = null; tab = Tab.CODES; render() })
         for (group in loaded.data.groups.sortedBy { it.lowercase(Locale.ROOT) }) {
             val item = card()
             val count = loaded.data.accounts.count { it.group == group }
             item.addView(button(group + "  ·  " + count) { groupFilter = group; tab = Tab.CODES; render() })
             val actions = row()
-            actions.addView(button("Rename") { editGroup(group) })
-            actions.addView(button("Delete") {
-                confirm("Delete this group?", "Its accounts will stay in All codes.", "Delete group") {
+            actions.addView(button(Str.t(R.string.rename)) { editGroup(group) })
+            actions.addView(button(Str.t(R.string.delete)) {
+                confirm(Str.t(R.string.delete_this_group), Str.t(R.string.its_accounts_will_stay_in_all), Str.t(R.string.delete_group)) {
                     commit(loaded.data.copy(groups = loaded.data.groups - group,
                         accounts = loaded.data.accounts.map { if (it.group == group) it.copy(group = "") else it })) {
                         if (groupFilter == group) groupFilter = null
@@ -789,13 +792,13 @@ class MainActivity : Activity() {
     }
 
     private fun editGroup(old: String?) {
-        val input = field("Group name", length = 80).apply { setText(old.orEmpty()) }
-        form(if (old == null) "New group" else "Rename group", column().apply { addView(input) }, "Save") { dialog ->
+        val input = field(Str.t(R.string.group_name), length = 80).apply { setText(old.orEmpty()) }
+        form(if (old == null) Str.t(R.string.new_group_2) else Str.t(R.string.rename_group), column().apply { addView(input) }, Str.t(R.string.save)) { dialog ->
             val loaded = local ?: return@form
             val name = input.text.toString().trim()
             if (name.isBlank() || loaded.data.groups.any { it != old && it.equals(name, true) } ||
                 (old == null && loaded.data.groups.size >= 500)) {
-                note("Use a unique group name."); return@form
+                note(Str.t(R.string.use_a_unique_group_name)); return@form
             }
             val names = if (old == null) loaded.data.groups + name else loaded.data.groups.map { if (it == old) name else it }
             val accounts = if (old == null) loaded.data.accounts else loaded.data.accounts.map { if (it.group == old) it.copy(group = name) else it }
@@ -807,7 +810,7 @@ class MainActivity : Activity() {
     }
 
     private fun addMenu() {
-        choose("Add accounts", arrayOf("Scan QR with camera", "Scan a saved QR image", "Enter a setup key", "Import an authenticator backup")) {
+        choose(Str.t(R.string.add_accounts), arrayOf(Str.t(R.string.scan_qr_with_camera), Str.t(R.string.scan_a_saved_qr_image), Str.t(R.string.enter_a_setup_key), Str.t(R.string.import_an_authenticator_backup))) {
             when (it) {
                 0 -> pick(Picker.CAMERA, Intent(this, ScanActivity::class.java))
                 1 -> pick(Picker.IMAGE, Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE))
@@ -818,11 +821,11 @@ class MainActivity : Activity() {
     }
 
     private fun accountMenu(account: Account) {
-        choose(account.label, arrayOf("Edit account", "Recovery codes", "Delete account")) {
+        choose(account.label, arrayOf(Str.t(R.string.edit_account), Str.t(R.string.recovery_codes), Str.t(R.string.delete_account))) {
             when (it) {
                 0 -> editAccount(account)
-                1 -> reauthenticate("Unlock recovery codes") { recovery(account.id) }
-                2 -> confirm("Delete this account?", "Its login codes and recovery codes will be removed from this vault.", "Delete account") {
+                1 -> reauthenticate(Str.t(R.string.unlock_recovery_codes)) { recovery(account.id) }
+                2 -> confirm(Str.t(R.string.delete_this_account), Str.t(R.string.its_login_codes_and_recovery_codes), Str.t(R.string.delete_account)) {
                     local?.data?.let { data -> commit(data.copy(accounts = data.accounts.filterNot { it.id == account.id })) }
                 }
             }
@@ -832,32 +835,32 @@ class MainActivity : Activity() {
     private fun editAccount(account: Account?) {
         val data = local?.data ?: return
         val body = column()
-        val issuer = field("Site or service", length = 160).apply { setText(account?.issuer.orEmpty()) }
-        val label = field("Account or email", length = 160).apply { setText(account?.name.orEmpty()) }
-        val secret = field(if (account == null) "Base32 setup key" else "Replacement setup key, optional", secret = true, length = 600)
-        val type = selector(body, null, arrayOf("Time-based (TOTP)", "Counter-based (HOTP)"), if (account?.kind == Kind.HOTP) 1 else 0, attach = false)
+        val issuer = field(Str.t(R.string.site_or_service), length = 160).apply { setText(account?.issuer.orEmpty()) }
+        val label = field(Str.t(R.string.account_or_email), length = 160).apply { setText(account?.name.orEmpty()) }
+        val secret = field(if (account == null) Str.t(R.string.base32_setup_key) else Str.t(R.string.replacement_setup_key_optional), secret = true, length = 600)
+        val type = selector(body, null, arrayOf(Str.t(R.string.time_based_totp), Str.t(R.string.counter_based_hotp)), if (account?.kind == Kind.HOTP) 1 else 0, attach = false)
         val hash = selector(body, null, arrayOf("SHA-1", "SHA-256", "SHA-512"), account?.algorithm?.ordinal ?: 0, attach = false)
-        val digits = selector(body, null, arrayOf("6 digits", "8 digits"), if (account?.digits == 8) 1 else 0, attach = false)
-        val period = selector(body, null, arrayOf("30 seconds", "60 seconds"), if (account?.period == 60) 1 else 0, attach = false)
-        val counter = field("HOTP initial or current counter", number = true, length = 20).apply { setText(account?.counter?.toString() ?: "0") }
-        val groups = listOf("No group") + data.groups
+        val digits = selector(body, null, arrayOf(Str.t(R.string.t_6_digits), Str.t(R.string.t_8_digits)), if (account?.digits == 8) 1 else 0, attach = false)
+        val period = selector(body, null, arrayOf(Str.t(R.string.t_30_seconds), Str.t(R.string.t_60_seconds)), if (account?.period == 60) 1 else 0, attach = false)
+        val counter = field(Str.t(R.string.hotp_initial_or_current_counter), number = true, length = 20).apply { setText(account?.counter?.toString() ?: "0") }
+        val groups = listOf(Str.t(R.string.no_group)) + data.groups
         body.addView(issuer)
         body.addView(label)
         if (account?.kind != Kind.STEAM) {
             body.addView(secret)
-            detail(body, "Code type", type)
-            detail(body, "Hash algorithm", hash)
-            detail(body, "Code length", digits)
-            detail(body, "TOTP period", period)
+            detail(body, Str.t(R.string.code_type), type)
+            detail(body, Str.t(R.string.hash_algorithm), hash)
+            detail(body, Str.t(R.string.code_length), digits)
+            detail(body, Str.t(R.string.totp_period), period)
             body.addView(counter)
-            body.addView(text("For HOTP, choose a hash other than SHA‑1 only if the service explicitly specifies it.",
+            body.addView(text(Str.t(R.string.for_hotp_choose_a_hash_other),
                 13, color = palette.muted))
-        } else body.addView(text("Steam Guard · 5 characters · 30 seconds", 14, color = palette.muted))
-        val group = selector(body, "Group", groups.toTypedArray(), data.groups.indexOf(account?.group) + 1)
+        } else body.addView(text(Str.t(R.string.steam_guard_5_characters_30_seconds), 14, color = palette.muted))
+        val group = selector(body, Str.t(R.string.group_2), groups.toTypedArray(), data.groups.indexOf(account?.group) + 1)
         var warnedKey: String? = null
         val weakNotice = text("", 14, color = palette.warning).apply { visibility = View.GONE }
         body.addView(weakNotice)
-        form(if (account == null) "Enter setup key" else "Edit account", body, "Save account") { dialog ->
+        form(if (account == null) Str.t(R.string.enter_setup_key) else Str.t(R.string.edit_account), body, Str.t(R.string.save_account)) { dialog ->
             val selectedKind = if (account?.kind == Kind.STEAM) Kind.STEAM else if (type.selectedItemPosition == 1) Kind.HOTP else Kind.TOTP
             val value = runCatching {
                 val replacement = secret.text.toString().trim()
@@ -869,9 +872,9 @@ class MainActivity : Activity() {
                     if (selectedKind == Kind.HOTP) counter.text.toString().toULong() else 0u,
                     data.groups.getOrNull(group.selectedItemPosition - 1).orEmpty(),
                     account?.favourite ?: false, account?.recovery.orEmpty(), account?.id ?: UUID.randomUUID().toString())
-            }.getOrElse { note("Check the service name, setup key and code settings."); return@form }
+            }.getOrElse { note(Str.t(R.string.check_the_service_name_setup_key)); return@form }
             if (account == null && data.accounts.any { it.identity == value.identity && it.sameToken(value) }) {
-                note("This account already exists."); return@form
+                note(Str.t(R.string.this_account_already_exists)); return@form
             }
             if (secret.text.isNotBlank()) {
                 val decoded = Base32.decode(value.secret)
@@ -879,10 +882,10 @@ class MainActivity : Activity() {
                 decoded.fill(0)
                 if (weak && warnedKey != value.secret) {
                     warnedKey = value.secret
-                    weakNotice.text = "This key is shorter than 128 bits. Check it against the service. Save again only if the service supplied this exact key."
+                    weakNotice.text = Str.t(R.string.this_key_is_shorter_than_128)
                     weakNotice.visibility = View.VISIBLE
-                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).text = "Save short key"
-                    note("Short setup key. Check the warning before saving.")
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).text = Str.t(R.string.save_short_key)
+                    note(Str.t(R.string.short_setup_key_check_the_warning))
                     return@form
                 }
             }
@@ -895,7 +898,7 @@ class MainActivity : Activity() {
         val updated = if (data.accounts.any { it.id == account.id }) data.accounts.map { if (it.id == account.id) account else it }
             else data.accounts + account
         val next = runCatching { data.copy(accounts = updated) }.getOrElse {
-            note("The vault cannot accept another account."); return
+            note(Str.t(R.string.the_vault_cannot_accept_another_account)); return
         }
         commit(next, redraw, saved)
     }
@@ -903,54 +906,54 @@ class MainActivity : Activity() {
     private fun recovery(id: String) {
         val account = local?.data?.accounts?.firstOrNull { it.id == id } ?: return
         val panel = column()
-        panel.addView(text("Reveal one code at a time. Mark it used only after the website accepts it.", 14, color = palette.muted))
+        panel.addView(text(Str.t(R.string.reveal_one_code_at_a_time), 14, color = palette.muted))
         val codes = column()
         panel.addView(codes)
-        if (account.recovery.isEmpty()) codes.addView(text("No recovery codes saved.", 15))
+        if (account.recovery.isEmpty()) codes.addView(text(Str.t(R.string.no_recovery_codes_saved), 15))
         val labels = mutableListOf<TextView>()
         for ((index, code) in account.recovery.withIndex()) {
             val line = column().apply { setPadding(0, dp(9), 0, dp(9)) }
-            val label = text(if (code.used) "Used" else "•••• ••••", 17, true)
+            val label = text(if (code.used) Str.t(R.string.used) else "•••• ••••", 17, true)
             labels += label
             line.addView(label)
             val actions = row()
-            actions.addView(button("Reveal") {
+            actions.addView(button(Str.t(R.string.reveal)) {
                 labels.forEachIndexed { position, item ->
-                    item.text = if (account.recovery[position].used) "Used" else "•••• ••••"
+                    item.text = if (account.recovery[position].used) Str.t(R.string.used) else "•••• ••••"
                 }
                 label.text = code.code
             })
-            actions.addView(button("Copy") {
-                if (label.text == code.code) copy(code.code) else note("Reveal the recovery code first.")
+            actions.addView(button(Str.t(R.string.copy)) {
+                if (label.text == code.code) copy(code.code) else note(Str.t(R.string.reveal_the_recovery_code_first))
             })
-            actions.addView(button(if (code.used) "Undo used" else "Mark used") {
+            actions.addView(button(if (code.used) Str.t(R.string.undo_used) else Str.t(R.string.mark_used)) {
                 saveRecovery(id) { values -> values.mapIndexed { item, value ->
                     if (item == index) value.copy(used = !value.used) else value
                 } }
             })
             line.addView(actions)
-            line.addView(button("Edit or remove code") { manageRecovery(id, index) }
-                .apply { contentDescription = "Edit or remove recovery code ${index + 1}" })
+            line.addView(button(Str.t(R.string.edit_or_remove_code)) { manageRecovery(id, index) }
+                .apply { contentDescription = Str.f(R.string.edit_or_remove_recovery_code, index + 1) })
             codes.addView(line)
         }
-        val add = field("New recovery codes, one per line", secret = true, length = 16000, multiline = true)
-        val replace = CheckBox(this).apply { text = "Replace all existing codes"; setTextColor(palette.ink) }
+        val add = field(Str.t(R.string.new_recovery_codes_one_per_line), secret = true, length = 16000, multiline = true)
+        val replace = CheckBox(this).apply { text = Str.t(R.string.replace_all_existing_codes); setTextColor(palette.ink) }
         panel.addView(add)
         if (account.recovery.isNotEmpty()) panel.addView(replace)
-        form("Recovery codes", panel, "Save new codes") { dialog ->
+        form(Str.t(R.string.recovery_codes), panel, Str.t(R.string.save_new_codes)) { dialog ->
             val entered = add.text.lineSequence().map(String::trim).filter(String::isNotEmpty).distinct().map(::Recovery).toList()
             val selected = if (replace.isChecked) entered else entered.filterNot { code -> account.recovery.any { it.code == code.code } }
             val count = selected.size + if (replace.isChecked) 0 else account.recovery.size
-            if (selected.isEmpty()) { note("Enter at least one new code."); return@form }
+            if (selected.isEmpty()) { note(Str.t(R.string.enter_at_least_one_new_code)); return@form }
             if (selected.any { it.code.length > 160 } || count > 100) {
-                note("Save up to 100 codes, with at most 160 characters per code."); return@form
+                note(Str.t(R.string.save_up_to_100_codes_with)); return@form
             }
             if (replace.isChecked) {
                 val confirmation = AlertDialog.Builder(this, dialogStyle())
-                    .setTitle("Replace all recovery codes?")
-                    .setMessage("Only the newly entered codes will stay on this account.")
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Replace codes") { _, _ -> saveRecovery(id) { selected } }
+                    .setTitle(Str.t(R.string.replace_all_recovery_codes))
+                    .setMessage(Str.t(R.string.only_the_newly_entered_codes_will))
+                    .setNegativeButton(Str.t(R.string.cancel), null)
+                    .setPositiveButton(Str.t(R.string.replace_codes)) { _, _ -> saveRecovery(id) { selected } }
                     .create()
                 recoveryConfirmation = confirmation
                 confirmation.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -975,21 +978,21 @@ class MainActivity : Activity() {
 
     private fun manageRecovery(id: String, index: Int) {
         val account = local?.data?.accounts?.firstOrNull { it.id == id } ?: return
-        choose("Manage recovery code ${index + 1}", arrayOf("Edit code", "Remove code", "Back to codes")) {
+        choose(Str.f(R.string.manage_recovery_code, index + 1), arrayOf(Str.t(R.string.edit_code), Str.t(R.string.remove_code), Str.t(R.string.back_to_codes))) {
             when (it) {
                 0 -> {
-                    val input = field("Corrected recovery code", secret = true, length = 160)
-                    form("Edit recovery code", column().apply { addView(input) }, "Save code") { _ ->
+                    val input = field(Str.t(R.string.corrected_recovery_code), secret = true, length = 160)
+                    form(Str.t(R.string.edit_recovery_code), column().apply { addView(input) }, Str.t(R.string.save_code)) { _ ->
                         val corrected = input.text.toString().trim()
                         if (corrected.isEmpty() || account.recovery.withIndex().any { v ->
                                 v.index != index && v.value.code == corrected
-                            }) { note("Enter a nonblank code that is unique to this account."); return@form }
+                            }) { note(Str.t(R.string.enter_a_nonblank_code_that_is)); return@form }
                         saveRecovery(id) { codes -> codes.mapIndexed { item, code ->
                             if (item == index && corrected != code.code) Recovery(corrected) else code
                         } }
                     }
                 }
-                1 -> confirm("Remove this recovery code?", "This removes only the selected code from Torus.", "Remove code") {
+                1 -> confirm(Str.t(R.string.remove_this_recovery_code), Str.t(R.string.this_removes_only_the_selected_code), Str.t(R.string.remove_code)) {
                     saveRecovery(id) { codes -> codes.filterIndexed { item, _ -> item != index } }
                 }
                 else -> recovery(id)
@@ -999,54 +1002,52 @@ class MainActivity : Activity() {
 
     private fun backupScreen(area: LinearLayout) {
         val loaded = local ?: return
-        title(area, "Backup", "Keep a password-protected copy for your next phone.")
+        title(area, Str.t(R.string.tab_backup), Str.t(R.string.keep_a_password_protected_copy_for))
         val status = card()
-        status.addView(text("Backup status", 18, true))
+        status.addView(text(Str.t(R.string.backup_status), 18, true))
         val last = backup.verifiedAt()
-        val formatted = if (last == 0L) "No backup verified yet" else "Last verified · " +
-            DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(last))
+        val formatted = if (last == 0L) Str.t(R.string.no_backup_verified_yet) else Str.f(R.string.last_verified, Str.date(last))
         status.addView(text(formatted, 15, color = palette.muted))
         loaded.target?.let { target ->
             val stamp = backup.targetVerifiedAt(target.id)
-            val targetStatus = if (stamp == 0L) "The current folder has no verified backup yet."
-            else "Current folder last verified · " +
-                DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(Instant.ofEpochMilli(stamp))
+            val targetStatus = if (stamp == 0L) Str.t(R.string.the_current_folder_has_no_verified)
+            else Str.f(R.string.current_folder_last_verified, Str.date(stamp))
             status.addView(text(targetStatus, 14, color = palette.muted))
             if (backup.issue(target.id) || backup.targetRevision(target.id) < loaded.revision)
-                status.addView(text("Automatic backup pending. Check the selected folder and retry.", 14, color = palette.warning))
+                status.addView(text(Str.t(R.string.automatic_backup_pending_check_the_selected), 14, color = palette.warning))
             if (backup.retention(target.id))
-                status.addView(text("Some tracked copies could not be checked. Verify or retry when the folder is available.", 14, color = palette.warning))
+                status.addView(text(Str.t(R.string.some_tracked_copies_could_not_be), 14, color = palette.warning))
             val unverified = backup.unverifiedOutputs(target.id)
-            if (unverified.isNotEmpty()) status.addView(text("Unverified files kept in your folder:\n" + unverified.joinToString("\n"),
+            if (unverified.isNotEmpty()) status.addView(text(Str.f(R.string.unverified_files, unverified.joinToString("\n")),
                 14, color = palette.warning))
             if (backup.gap(target.id))
-                status.addView(text("Some older changes were skipped during backup recovery. Current copies can still be verified.", 14, color = palette.warning))
+                status.addView(text(Str.t(R.string.some_older_changes_were_skipped_during), 14, color = palette.warning))
         }
         addCard(area, status)
 
         val manual = card()
-        manual.addView(text("Download a copy", 18, true))
-        manual.addView(text("Save an encrypted .torus2fa file to a location you choose. Keep the backup password somewhere safe.",
+        manual.addView(text(Str.t(R.string.download_a_copy), 18, true))
+        manual.addView(text(Str.t(R.string.save_an_encrypted_torus2fa_file_to),
             14, color = palette.muted))
-        manual.addView(button("Download encrypted backup", true) {
-            if (loaded.data.accounts.isEmpty() && loaded.data.groups.isEmpty()) note("Add an account or group before downloading a backup.")
+        manual.addView(button(Str.t(R.string.download_encrypted_backup), true) {
+            if (loaded.data.accounts.isEmpty() && loaded.data.groups.isEmpty()) note(Str.t(R.string.add_an_account_or_group_before))
             else prepareDownload()
         })
         addCard(area, manual)
 
         val auto = card()
-        auto.addView(text("Automatic backups", 18, true))
-        auto.addView(text(if (loaded.target == null) "Choose a folder to save an encrypted snapshot after every change."
-            else "On · Tracks up to five recent verified copies. Older files stay in your chosen folder.", 14, color = palette.muted))
-        auto.addView(button(if (loaded.target == null) "Choose backup folder" else "Change folder or password") {
+        auto.addView(text(Str.t(R.string.automatic_backups), 18, true))
+        auto.addView(text(if (loaded.target == null) Str.t(R.string.choose_a_folder_to_save_an)
+            else Str.t(R.string.on_tracks_up_to_five_recent), 14, color = palette.muted))
+        auto.addView(button(if (loaded.target == null) Str.t(R.string.choose_backup_folder) else Str.t(R.string.change_folder_or_password)) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
                 Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
             pick(Picker.FOLDER, Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(flags))
         })
         if (loaded.target != null) {
-            auto.addView(button("Verify or retry backup") { retryBackup() })
-            auto.addView(button("Turn off automatic backups") {
-                confirm("Turn off automatic backups?", "Existing files will stay in the chosen folder.", "Turn off") {
+            auto.addView(button(Str.t(R.string.verify_or_retry_backup)) { retryBackup() })
+            auto.addView(button(Str.t(R.string.turn_off_automatic_backups)) {
+                confirm(Str.t(R.string.turn_off_automatic_backups_2), Str.t(R.string.existing_files_will_stay_in_the), Str.t(R.string.turn_off)) {
                     changeTarget(null)
                 }
             })
@@ -1054,102 +1055,109 @@ class MainActivity : Activity() {
         addCard(area, auto)
 
         val restore = card()
-        restore.addView(text("Restore or import", 18, true))
-        restore.addView(text("Open a Torus, Aegis or 2FAS backup and review the accounts before saving.", 14, color = palette.muted))
-        restore.addView(button("Choose backup file") { openImport() })
+        restore.addView(text(Str.t(R.string.restore_or_import), 18, true))
+        restore.addView(text(Str.t(R.string.open_a_torus_aegis_or_2fas), 14, color = palette.muted))
+        restore.addView(button(Str.t(R.string.choose_backup_file)) { openImport() })
         addCard(area, restore)
     }
 
     private fun settingsScreen(area: LinearLayout) {
-        title(area, "Settings", "Unlock, display and app information.")
+        title(area, Str.t(R.string.settings), Str.t(R.string.unlock_display_and_app_information))
         val security = card()
-        security.addView(text("App lock", 18, true))
-        security.addView(text("Locks when you leave Torus or turn the screen off.", 14, color = palette.muted))
-        security.addView(button("Lock now") { lock() })
-        security.addView(button(if (store.biometricEnabled()) "Turn off biometric unlock" else "Set up biometric unlock") { biometricSetting() })
-        security.addView(button("Change app PIN") { reauthenticate("Confirm current app PIN", ::newPin) })
+        security.addView(text(Str.t(R.string.app_lock), 18, true))
+        security.addView(text(Str.t(R.string.locks_when_you_leave_torus_or), 14, color = palette.muted))
+        security.addView(button(Str.t(R.string.lock_now)) { lock() })
+        security.addView(button(if (store.biometricEnabled()) Str.t(R.string.turn_off_biometric_unlock) else Str.t(R.string.set_up_biometric_unlock)) { biometricSetting() })
+        security.addView(button(Str.t(R.string.change_app_pin)) { reauthenticate(Str.t(R.string.confirm_current_app_pin), ::newPin) })
         addCard(area, security)
 
         val display = card()
-        display.addView(text("Display", 18, true))
-        val themes = arrayOf("Follow system", "Light", "Dark")
-        display.addView(button("Theme · " + themes[prefs.getInt("theme", 2).coerceIn(themes.indices)]) {
-            choose("Colour theme", themes) { value -> prefs.edit().putInt("theme", value).apply(); render() }
+        display.addView(text(Str.t(R.string.display), 18, true))
+        val themes = arrayOf(Str.t(R.string.follow_system), Str.t(R.string.light), Str.t(R.string.dark))
+        display.addView(button(Str.f(R.string.theme, themes[prefs.getInt("theme", 2).coerceIn(themes.indices)])) {
+            choose(Str.t(R.string.colour_theme), themes) { value -> prefs.edit().putInt("theme", value).apply(); render() }
         })
-        display.addView(toggle("Compact cards", "compact"))
-        display.addView(toggle("Hide codes until tapped", "mask"))
+        display.addView(button(Str.f(R.string.language_choice, Str.name(Str.language()))) { chooseLanguage() })
+        display.addView(toggle(Str.t(R.string.compact_cards), "compact"))
+        display.addView(toggle(Str.t(R.string.hide_codes_until_tapped), "mask"))
         addCard(area, display)
 
         val help = card()
-        help.addView(text("Help", 18, true))
-        help.addView(button("Setting up your first account") {
-            message("Setting up an account", "Open the service’s two-factor settings and select Authenticator app. Scan its QR or enter its setup key. Enter one code on the service to finish setup and save any recovery codes it gives you.")
+        help.addView(text(Str.t(R.string.help), 18, true))
+        help.addView(button(Str.t(R.string.setting_up_your_first_account)) {
+            message(Str.t(R.string.setting_up_an_account), Str.t(R.string.open_the_services_two_factor_settings))
         })
-        help.addView(button("Moving from another authenticator") {
-            message("Moving your accounts", "Scan every Google Authenticator export QR in the same transfer. Use Backup for Aegis, 2FAS and Torus files. Test a code on each service before removing your old copy.")
+        help.addView(button(Str.t(R.string.moving_from_another_authenticator)) {
+            message(Str.t(R.string.moving_your_accounts), Str.t(R.string.scan_every_google_authenticator_export_qr))
         })
-        help.addView(button("Clipboard and time") {
-            message("Clipboard and time", "Torus targets a 30-second clipboard expiry. Android may defer clearing until you return. Clipboard history belongs to your keyboard or Android. Keep automatic date and time on for time-based codes.")
+        help.addView(button(Str.t(R.string.clipboard_and_time)) {
+            message(Str.t(R.string.clipboard_and_time), Str.t(R.string.torus_targets_a_30_second_clipboard))
         })
         addCard(area, help)
 
         val about = card()
-        about.addView(text("About", 18, true))
-        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.6"
+        about.addView(text(Str.t(R.string.about), 18, true))
+        val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.7"
         about.addView(text("Torus Authenticator  •  " + version, 16))
-        about.addView(text("Developed by Jonathan Jackson ©", 14, color = palette.muted))
-        about.addView(text("Torus Authenticator by Jonathan Jackson – torusapps.com. Free software under GPL-3.0.", 13, color = palette.muted))
-        about.addView(text("Privacy by design", 13, color = palette.accent))
+        about.addView(text(Str.t(R.string.developed_by_jonathan_jackson), 14, color = palette.muted))
+        about.addView(text(Str.t(R.string.torus_authenticator_by_jonathan_jackson_torusapp), 13, color = palette.muted))
+        about.addView(text(Str.t(R.string.privacy_by_design), 13, color = palette.accent))
         val page = "https://torusapps.com/torus-authenticator/"
         listOf(
-            "Website" to page,
-            "Check for updates" to page,
-            "More apps" to "https://torusapps.com/",
-            "Privacy policy" to page + "privacy/",
-            "Email" to "mailto:hello@torusapps.com",
-            "Open source (GPL-3.0): view source and licence" to "https://github.com/CustomGPTer/torus-authenticator"
+            Str.t(R.string.website) to page,
+            Str.t(R.string.check_for_updates) to page,
+            Str.t(R.string.more_apps) to "https://torusapps.com/",
+            Str.t(R.string.privacy_policy) to page + "privacy/",
+            Str.t(R.string.email) to "mailto:hello@torusapps.com",
+            Str.t(R.string.open_source_gpl_3_0_view) to "https://github.com/CustomGPTer/torus-authenticator"
         ).forEach { (label, link) ->
             about.addView(button(label) {
                 launchSystem(Intent(if (link.startsWith("mailto:")) Intent.ACTION_SENDTO else Intent.ACTION_VIEW, Uri.parse(link)))
             })
         }
-        about.addView(button("Open-source licences") {
-            message("Open-source licences", "Kotlin standard library and ZXing are licensed under Apache 2.0. Bouncy Castle uses its MIT-style licence. Full notices are included in the app package and source handover.")
+        about.addView(button(Str.t(R.string.open_source_licences)) {
+            message(Str.t(R.string.open_source_licences), Str.t(R.string.kotlin_standard_library_and_zxing_are))
         })
         addCard(area, about)
     }
 
+    /** Drawn again in place, so changing the language never locks the vault. */
+    private fun chooseLanguage() {
+        val tags = listOf("") + Str.LANGUAGES.map { it.first }
+        choose(Str.t(R.string.language), tags.map(Str::name).toTypedArray()) { index -> Str.choose(tags[index]); render() }
+    }
+
     private fun newPin() {
-        val first = field("New PIN, at least six digits", secret = true, number = true, length = 32)
-        val second = field("Confirm PIN", secret = true, number = true, length = 32)
-        form("Change app PIN", column().apply { addView(first); addView(second) }, "Change PIN") { dialog ->
+        val first = field(Str.t(R.string.new_pin_at_least_six_digits), secret = true, number = true, length = 32)
+        val second = field(Str.t(R.string.confirm_pin), secret = true, number = true, length = 32)
+        form(Str.t(R.string.change_app_pin), column().apply { addView(first); addView(second) }, Str.t(R.string.change_pin)) { dialog ->
             val input = take(first)
             val again = take(second)
             val valid = validPin(input) && input.contentEquals(again)
             again.fill(' ')
-            if (!valid) { input.fill(' '); note("Enter the same new PIN twice."); return@form }
+            if (!valid) { input.fill(' '); note(Str.t(R.string.enter_the_same_new_pin_twice)); return@form }
             val key = sessionKey?.copyOf()
             if (key == null) { input.fill(' '); return@form }
             dialog.dismiss()
-            work("Changing PIN…", action = {
+            work(Str.t(R.string.changing_pin), action = {
                 try { store.changePin(key, input) } finally { key.fill(0); input.fill(' ') }
-            }, success = { note("App PIN changed.") })
+            }, success = { note(Str.t(R.string.app_pin_changed)) })
         }
     }
 
     private fun openImport() = pick(Picker.IMPORT, Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE))
 
     private fun pick(kind: Picker, intent: Intent) {
-        if (busy) { note("Finish the current operation first."); return }
+        if (busy) { note(Str.t(R.string.finish_the_current_operation_first)); return }
         picker = kind
         runCatching { startActivityForResult(intent, kind.code) }.onFailure {
             picker = null
-            note("There is no app available for this action.")
+            note(Str.t(R.string.there_is_no_app_available_for))
         }
     }
 
     private fun launchSystem(intent: Intent) {
-        runCatching { startActivity(intent) }.onFailure { note("No installed app can open this action.") }
+        runCatching { startActivity(intent) }.onFailure { note(Str.t(R.string.no_installed_app_can_open_this)) }
     }
 
     private fun processPending() {
@@ -1159,8 +1167,8 @@ class MainActivity : Activity() {
         val uri = pending.intent.data
         when (pending.kind) {
             Picker.CAMERA -> pending.intent.getStringExtra("qr")?.let(::handleQr)
-            Picker.IMAGE -> if (uri != null) work("Reading QR image…", action = { QrImages.decode(this, uri) },
-                success = ::handleQr, failure = { "No readable QR was found in this image." })
+            Picker.IMAGE -> if (uri != null) work(Str.t(R.string.reading_qr_image), action = { QrImages.decode(this, uri) },
+                success = ::handleQr, failure = { Str.t(R.string.no_readable_qr_was_found_in) })
             Picker.IMPORT -> if (uri != null) readImport(uri)
             Picker.EXPORT -> if (uri != null) saveDownload(uri)
             Picker.FOLDER -> if (uri != null) setupAutomatic(uri, pending.intent.flags)
@@ -1168,15 +1176,15 @@ class MainActivity : Activity() {
     }
 
     private fun readImport(uri: Uri) {
-        work("Reading backup…", release = { it.first.fill(0) }, action = {
-            val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it) } ?: error("Backup is unreadable.")
+        work(Str.t(R.string.reading_backup), release = { it.first.fill(0) }, action = {
+            val bytes = contentResolver.openInputStream(uri)?.use { readLimited(it) } ?: error(Str.t(R.string.backup_is_unreadable))
             try { bytes to Imports.needsPassword(bytes) } catch (failure: Exception) { bytes.fill(0); throw failure }
         }, success = { (bytes, locked) ->
             if (locked) {
-                val input = field("Backup password", secret = true, length = 512)
+                val input = field(Str.t(R.string.backup_password), secret = true, length = 512)
                 var submitted = false
-                val passwordDialog = form("Open protected backup", column().apply { addView(input) }, "Unlock backup") { dialog ->
-                    if (input.text.isEmpty()) { note("Enter the backup password."); return@form }
+                val passwordDialog = form(Str.t(R.string.open_protected_backup), column().apply { addView(input) }, Str.t(R.string.unlock_backup)) { dialog ->
+                    if (input.text.isEmpty()) { note(Str.t(R.string.enter_the_backup_password)); return@form }
                     val password = take(input)
                     submitted = true
                     dialog.dismiss()
@@ -1187,28 +1195,28 @@ class MainActivity : Activity() {
                     if (!submitted) bytes.fill(0)
                 }
             } else parseImport(bytes, CharArray(0))
-        }, failure = { "Choose a readable Torus, Aegis or 2FAS backup." })
+        }, failure = { Str.t(R.string.choose_a_readable_torus_aegis_or) })
     }
 
     private fun parseImport(bytes: ByteArray, password: CharArray) {
-        work("Checking backup…", action = {
+        work(Str.t(R.string.checking_backup), action = {
             try { Imports.file(bytes, password) } finally { bytes.fill(0); password.fill(' ') }
         }, success = ::reviewImport, failure = {
             val message = it.message.orEmpty()
             if (message.startsWith("This 2FAS backup version is unsupported.") ||
                 message.startsWith("This Aegis backup version is unsupported.") ||
                 message.startsWith("This Aegis database version is unsupported.") ||
-                message == "Invalid version. Use a whole number in the supported range.") message
-            else "Could not verify this backup. Check the password and file, then try again."
+                message == "Invalid version. Use a whole number in the supported range.") Words.show(message)
+            else Str.t(R.string.could_not_verify_this_backup_check)
         })
     }
 
     private fun handleQr(value: String) {
         if (value.startsWith("otpauth-migration:", true)) {
-            val part = runCatching { Imports.google(value) }.getOrElse { transfer = null; note("This Google transfer QR could not be read."); return }
+            val part = runCatching { Imports.google(value) }.getOrElse { transfer = null; note(Str.t(R.string.this_google_transfer_qr_could_not)); return }
             val existing = transfer
             if (existing != null && (existing.id != part.id || existing.size != part.size)) {
-                confirm("Start a different transfer?", "The previously scanned parts will be discarded.", "Start new transfer") {
+                confirm(Str.t(R.string.start_a_different_transfer), Str.t(R.string.the_previously_scanned_parts_will_be), Str.t(R.string.start_new_transfer)) {
                     transfer = null
                     acceptPart(part)
                 }
@@ -1216,8 +1224,8 @@ class MainActivity : Activity() {
         } else {
             val entry = runCatching { Imports.uri(value) }.getOrElse {
                 val details = it.message.orEmpty()
-                note(if (details == "The QR issuer and label name different services.") details
-                    else "This QR does not contain a supported authenticator account.")
+                note(if (details == "The QR issuer and label name different services.") Words.show(details)
+                    else Str.t(R.string.this_qr_does_not_contain_a))
                 return
             }
             transfer = null
@@ -1231,24 +1239,24 @@ class MainActivity : Activity() {
         if (existing != null && (existing.skipped != part.skipped || existing.notes != part.notes || existing.entries.size != part.entries.size ||
                 !existing.entries.zip(part.entries).all { (old, new) -> old.identity == new.identity && old.sameToken(new) && old.counter == new.counter })) {
             transfer = null
-            note("Two different QR codes claimed the same part. Start the Google transfer again.")
+            note(Str.t(R.string.two_different_qr_codes_claimed_the))
             return
         }
         sequence.parts[part.index] = part
         if (sequence.parts.values.sumOf { it.entries.size + it.skipped } > 2000) {
             transfer = null
-            note("Import up to 2,000 accounts per transfer.")
+            note(Str.t(R.string.import_up_to_2_000_accounts))
             return
         }
         if (sequence.parts.size == sequence.size) {
             transfer = null
             val parts = sequence.parts.toSortedMap().values
             val accounts = parts.flatMap { it.entries }
-            if (accounts.size > 2000) { note("Import up to 2,000 accounts per transfer."); return }
+            if (accounts.size > 2000) { note(Str.t(R.string.import_up_to_2_000_accounts)); return }
             reviewImport(ImportBatch(VaultData(accounts), parts.sumOf { it.skipped }, parts.flatMap { it.notes }))
         } else {
-            choose("Scanned " + sequence.parts.size + " of " + sequence.size + " QR codes",
-                arrayOf("Scan next QR with the camera", "Choose next QR image", "Cancel transfer")) {
+            choose(Str.f(R.string.scanned_of_qr_codes, sequence.parts.size, sequence.size),
+                arrayOf(Str.t(R.string.scan_next_qr_with_the_camera), Str.t(R.string.choose_next_qr_image), Str.t(R.string.cancel_transfer))) {
                 when (it) {
                     0 -> pick(Picker.CAMERA, Intent(this, ScanActivity::class.java))
                     1 -> pick(Picker.IMAGE, Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE))
@@ -1268,11 +1276,11 @@ class MainActivity : Activity() {
         var refreshRows: () -> Unit = {}
         val controls = row()
         if (review.candidates.isNotEmpty()) {
-            controls.addView(button("Select all") {
+            controls.addView(button(Str.t(R.string.select_all)) {
                 review.candidates.forEach { it.selected = true }
                 refreshRows()
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            controls.addView(button("Clear") {
+            controls.addView(button(Str.t(R.string.clear)) {
                 review.candidates.forEach { it.selected = false }
                 refreshRows()
             }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(5) })
@@ -1280,9 +1288,9 @@ class MainActivity : Activity() {
         }
         if (batch.notes.isNotEmpty()) {
             lateinit var details: Button
-            details = button("Review ${batch.notes.size} import notes") {
+            details = button(Str.f(R.string.review_import_notes, batch.notes.size)) {
                 showNotes = !showNotes
-                details.text = if (showNotes) "Return to accounts" else "Review ${batch.notes.size} import notes"
+                details.text = if (showNotes) Str.t(R.string.return_to_accounts) else Str.f(R.string.review_import_notes, batch.notes.size)
                 refreshRows()
             }
             panel.addView(details)
@@ -1300,7 +1308,7 @@ class MainActivity : Activity() {
             override fun getItemViewType(position: Int) = if (showNotes) 1 else 0
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
                 if (showNotes) return ((convertView as? TextView) ?: text("", 15)).apply {
-                    text = batch.notes[position]
+                    text = Words.show(batch.notes[position])
                     setPadding(dp(6), dp(10), dp(6), dp(10))
                 }
                 val choice = review.candidates[position]
@@ -1311,7 +1319,7 @@ class MainActivity : Activity() {
                     minHeight = dp(54)
                     val title = account.label + if (account.issuer.isNotBlank() && account.name.isNotBlank()) " · " + account.name else ""
                     val description = when {
-                        choice.conflict -> "Name conflict. Select to keep a separate entry."
+                        choice.conflict -> Str.t(R.string.name_conflict_select_to_keep_a)
                         account.group.isNotBlank() -> account.group
                         else -> ""
                     }
@@ -1335,47 +1343,47 @@ class MainActivity : Activity() {
             panel.addView(rows, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) })
         if (review.candidates.isEmpty() && batch.data.groups.none { group -> existing.groups.none { it.equals(group, true) } } &&
             batch.notes.isEmpty()) {
-            message("Import review", reviewSummary(review, batch))
+            message(Str.t(R.string.import_review), reviewSummary(review, batch))
             return
         }
-        val label = if (review.freshRestore) "Restore backup" else "Import selected"
-        val dialog = secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle("Review backup")
+        val label = if (review.freshRestore) Str.t(R.string.restore_backup) else Str.t(R.string.import_selected)
+        val dialog = secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(Str.t(R.string.review_backup))
             .setView(panel.apply { setPadding(dp(18), dp(10), dp(18), dp(8)) })
-            .setNegativeButton("Cancel", null).setPositiveButton(label, null).create())
+            .setNegativeButton(Str.t(R.string.cancel), null).setPositiveButton(label, null).create())
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(24), dp(560)),
             minOf((resources.displayMetrics.heightPixels * .78).toInt(), dp(640)))
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val current = local?.data ?: return@setOnClickListener
             val merged = runCatching { review.merge(current) }.getOrElse {
-                note("This import would exceed the vault limit."); return@setOnClickListener
+                note(Str.t(R.string.this_import_would_exceed_the_vault)); return@setOnClickListener
             }
-            if (merged == current) { note("Select at least one new account or group."); return@setOnClickListener }
+            if (merged == current) { note(Str.t(R.string.select_at_least_one_new_account)); return@setOnClickListener }
             val added = merged.accounts.size - current.accounts.size
             commit(merged) {
                 dialog.dismiss()
-                note("Saved $added account(s) and ${merged.groups.size - current.groups.size} group(s).")
+                note(Str.f(R.string.saved_account_s_and_group_s, added, merged.groups.size - current.groups.size))
             }
         }
     }
 
     private fun reviewSummary(review: ImportReview, batch: ImportBatch): String {
         val count = review.candidates.count { it.selected }
-        return "$count of ${review.candidates.size} accounts selected · ${review.duplicates} already present · ${batch.skipped} skipped" +
-            if (batch.data.groups.isEmpty()) "" else "\nGroups in backup: ${batch.data.groups.size}"
+        return Str.f(R.string.review_summary, count, review.candidates.size, review.duplicates, batch.skipped) +
+            if (batch.data.groups.isEmpty()) "" else "\n" + Str.f(R.string.groups_in_backup, batch.data.groups.size)
     }
 
     private fun prepareDownload() {
-        passwordForm("Download encrypted backup", "Choose a folder for a new encrypted file containing your accounts and recovery codes.", "Choose folder") { input ->
+        passwordForm(Str.t(R.string.download_encrypted_backup), Str.t(R.string.choose_a_folder_for_a_new), Str.t(R.string.choose_folder)) { input ->
             val loaded = local
             if (loaded == null) { input.fill(' '); return@passwordForm }
             val snapshot = LocalVault(loaded.data, loaded.revision)
-            work("Encrypting backup…", release = backup::cancelDownload, action = {
+            work(Str.t(R.string.encrypting_backup), release = backup::cancelDownload, action = {
                 try { backup.prepareDownload(snapshot, input) } finally { input.fill(' ') }
             }, success = { token ->
                 exportToken?.let(::finishExport)
                 if (!folders.beginManual(token)) {
                     backup.cancelDownload(token)
-                    note("The download could not be prepared. Start a new download from Backup.")
+                    note(Str.t(R.string.the_download_could_not_be_prepared))
                     return@work
                 }
                 exportToken = token
@@ -1396,29 +1404,29 @@ class MainActivity : Activity() {
     private fun saveDownload(uri: Uri) {
         val token = exportToken
         if (token == null) {
-            note("This download expired. Start a new download from Backup.")
+            note(Str.t(R.string.this_download_expired_start_a_new))
             return
         }
-        work("Writing and verifying backup…", release = { finishExport(token) },
+        work(Str.t(R.string.writing_and_verifying_backup), release = { finishExport(token) },
             action = { backup.saveDownload(uri, token) },
             success = { receipt ->
                 finishExport(token)
                 tab = Tab.BACKUP
                 render()
-                note(if (receipt) "Encrypted backup saved and verified."
-                    else "Encrypted backup saved and verified. The app could not update the backup date.")
+                note(if (receipt) Str.t(R.string.encrypted_backup_saved_and_verified)
+                    else Str.t(R.string.encrypted_backup_saved_and_verified_the))
             }, failure = {
                 finishExport(token)
-                if (it is BackupFiles.DownloadFailure) it.message.orEmpty()
-                else "The destination could not be verified. Download a fresh copy."
+                if (it is BackupFiles.DownloadFailure) Words.show(it.message.orEmpty())
+                else Str.t(R.string.the_destination_could_not_be_verified)
             })
     }
 
     private fun setupAutomatic(uri: Uri, flags: Int) {
         val minimum = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        if (flags and minimum != minimum) { note("Choose a folder that grants read and write access."); return }
-        passwordForm("Set automatic backup password", "Use this password to restore any backup made to this folder.", "Enable backups") { input ->
-            work("Setting up backups…", release = { it.key.fill(0) }, action = {
+        if (flags and minimum != minimum) { note(Str.t(R.string.choose_a_folder_that_grants_read)); return }
+        passwordForm(Str.t(R.string.set_automatic_backup_password), Str.t(R.string.use_this_password_to_restore_any), Str.t(R.string.enable_backups)) { input ->
+            work(Str.t(R.string.setting_up_backups), release = { it.key.fill(0) }, action = {
                 try {
                     val salt = Crypto.random(16)
                     BackupTarget(uri.toString(), salt, Crypto.derive(input, salt), UUID.randomUUID().toString())
@@ -1433,7 +1441,7 @@ class MainActivity : Activity() {
         if (busy) return
         val key = currentKey.copyOf()
         val next = loaded.copy(target = target)
-        work("Changing automatic backups…", release = { it.target?.key?.fill(0) }, action = {
+        work(Str.t(R.string.changing_automatic_backups), release = { it.target?.key?.fill(0) }, action = {
             try {
                 backup.changeDestination(loaded.target?.id, target?.id) {
                     folders.changeAutomatic(target?.uri) { store.save(key, next, loaded) }
@@ -1453,8 +1461,8 @@ class MainActivity : Activity() {
             render()
             if (target != null) retryBackup()
         }, failure = {
-            if (it is SecurityException) "This provider did not grant ongoing folder access."
-            else "Could not save the backup settings. Reopen the vault if the destination was changed in another window."
+            if (it is SecurityException) Str.t(R.string.this_provider_did_not_grant_ongoing)
+            else Str.t(R.string.could_not_save_the_backup_settings)
         })
     }
 
@@ -1502,7 +1510,7 @@ class MainActivity : Activity() {
                         retryBackup(report = announce || verifyAfterPreparation, verify = true)
                     } else if (prepared == null) {
                         lock()
-                        if (announce) note("The vault changed in another window. Unlock again to check its latest backup.")
+                        if (announce) note(Str.t(R.string.the_vault_changed_in_another_window))
                     } else {
                         if (!prepared && backup.isCurrentDestination(target.id)) backup.flagIssue(target.id)
                         scheduleBackup(showResult = announce, verify = verify || announce, preparationPending = !prepared)
@@ -1545,10 +1553,10 @@ class MainActivity : Activity() {
                     } else retryDelay = 5_000
                     if (tab == Tab.BACKUP && !busy) render()
                     if (request.report) note(when {
-                        pending -> "Backup pending. Torus will retry automatically while unlocked."
-                        state?.verified == true && state.retention -> "Backup verified. Some older files still need attention."
-                        state?.verified == true -> "Automatic backup verified."
-                        else -> "No backup work was pending."
+                        pending -> Str.t(R.string.backup_pending_torus_will_retry_automatically)
+                        state?.verified == true && state.retention -> Str.t(R.string.backup_verified_some_older_files_still)
+                        state?.verified == true -> Str.t(R.string.automatic_backup_verified)
+                        else -> Str.t(R.string.no_backup_work_was_pending)
                     })
                 }
                 drainBackupRequests()
@@ -1565,7 +1573,7 @@ class MainActivity : Activity() {
         val result = current.copy(data = data, revision = Math.incrementExact(current.revision))
         val target = result.target?.let { it.copy(key = it.key.copyOf()) }
         val snapshot = result.copy(target = target)
-        work("Saving vault…", action = {
+        work(Str.t(R.string.saving_vault), action = {
             try {
                 var staged = true
                 store.save(key, snapshot, current) {
@@ -1586,16 +1594,16 @@ class MainActivity : Activity() {
             if (redraw) render()
         }, failure = {
             lock()
-            "Could not verify the saved change. Reopen the vault before trying again."
+            Str.t(R.string.could_not_verify_the_saved_change)
         })
     }
 
     private fun passwordForm(title: String, description: String, submit: String, use: (CharArray) -> Unit) {
-        val first = field("Backup password", secret = true, length = 512)
-        val second = field("Confirm backup password", secret = true, length = 512)
+        val first = field(Str.t(R.string.backup_password), secret = true, length = 512)
+        val second = field(Str.t(R.string.confirm_backup_password), secret = true, length = 512)
         val panel = column().apply {
             addView(text(description, 14, color = palette.muted))
-            addView(text("Use at least 12 characters. A long, unique passphrase is a good choice.", 14, color = palette.muted))
+            addView(text(Str.t(R.string.use_at_least_12_characters_a), 14, color = palette.muted))
             addView(first)
             addView(second)
         }
@@ -1604,7 +1612,7 @@ class MainActivity : Activity() {
             val again = take(second)
             val valid = password.size >= 12 && password.any { !it.isWhitespace() } && password.contentEquals(again)
             again.fill(' ')
-            if (!valid) { password.fill(' '); note("Enter the same password twice, using at least 12 characters."); return@form }
+            if (!valid) { password.fill(' '); note(Str.t(R.string.enter_the_same_password_twice_using)); return@form }
             dialog.dismiss()
             use(password)
         }
@@ -1621,7 +1629,7 @@ class MainActivity : Activity() {
         release: (T) -> Unit = {},
         action: () -> T,
         success: (T) -> Unit,
-        failure: (Throwable) -> String = { "The operation could not be completed." }
+        failure: (Throwable) -> String = { Str.t(R.string.the_operation_could_not_be_completed) }
     ) {
         if (busy) return
         busy = true
@@ -1666,7 +1674,7 @@ class MainActivity : Activity() {
             addView(body)
         }
         val dialog = secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setView(page)
-            .setNegativeButton("Cancel", null).setPositiveButton(submit, null).create())
+            .setNegativeButton(Str.t(R.string.cancel), null).setPositiveButton(submit, null).create())
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { action(dialog) }
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         return dialog
@@ -1674,16 +1682,16 @@ class MainActivity : Activity() {
 
     private fun choose(title: String, labels: Array<String>, action: (Int) -> Unit) {
         secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setItems(labels) { _, index -> action(index) }
-            .setNegativeButton("Cancel", null).create())
+            .setNegativeButton(Str.t(R.string.cancel), null).create())
     }
 
     private fun confirm(title: String, body: String, button: String, action: () -> Unit) {
-        secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setMessage(body).setNegativeButton("Cancel", null)
+        secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setMessage(body).setNegativeButton(Str.t(R.string.cancel), null)
             .setPositiveButton(button) { _, _ -> action() }.create())
     }
 
     private fun message(title: String, body: String) {
-        secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setMessage(body).setPositiveButton("Done", null).create())
+        secureDialog(AlertDialog.Builder(this, dialogStyle()).setTitle(title).setMessage(body).setPositiveButton(Str.t(R.string.done), null).create())
     }
 
     private fun note(value: String) {
@@ -1695,6 +1703,12 @@ class MainActivity : Activity() {
             getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(focus.windowToken, 0)
             focus.clearFocus()
         }
+    }
+
+    /** Slightly smaller letters for a tab name too long for its space. The English names always fit, so they never change. */
+    private fun TextView.fitWord(word: String, space: Int) {
+        val needed = paint.measureText(word)
+        if (needed > space) setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, maxOf(textSize * space / needed, textSize * .7f))
     }
 
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -1734,10 +1748,25 @@ class MainActivity : Activity() {
         setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL))
         val base = rounded(if (primary) palette.accent else palette.raised, dp(11))
         background = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x247496b2), base, null)
-        setPadding(dp(if (label.length <= 2) 8 else 12), dp(6), dp(if (label.length <= 2) 8 else 12), dp(6))
+        setPadding(dp(if (label.length <= 2 && label.none(Char::isLetter)) 8 else 12), dp(6), dp(if (label.length <= 2 && label.none(Char::isLetter)) 8 else 12), dp(6))
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(3); bottomMargin = dp(3) }
+        if (!Str.english()) keepWordsWhole()
     }
+
+    /** Longer languages only: letters a little smaller when a squeezed button would split a word across two lines. */
+    private fun Button.keepWordsWhole() = addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        val lines = layout ?: return@addOnLayoutChangeListener
+        val split = (0 until lines.lineCount - 1).any { line ->
+            val end = lines.getLineEnd(line)
+            end in 1 until text.length && inWord(text[end - 1]) && inWord(text[end])
+        }
+        if (split && textSize > 10 * resources.displayMetrics.scaledDensity)
+            post { setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, textSize * .93f) }
+    }
+
+    private fun inWord(letter: Char) = !Character.isIdeographic(letter.code) &&
+        (letter.isLetterOrDigit() || Character.getType(letter) == Character.NON_SPACING_MARK.toInt() || Character.getType(letter) == Character.COMBINING_SPACING_MARK.toInt())
 
     private fun field(hint: String, secret: Boolean = false, number: Boolean = false, length: Int,
         multiline: Boolean = false): EditText = EditText(this).apply {

@@ -58,7 +58,7 @@ internal class Ring(context: Context, private val palette: Palette) : View(conte
         if (seconds == value && period == total) return
         seconds = value
         period = total
-        contentDescription = if (period == 0) "Counter-based code" else "$seconds seconds left"
+        contentDescription = if (period == 0) Str.t(R.string.counter_based_code) else Str.q(R.plurals.seconds_left, seconds, seconds)
         invalidate()
     }
 
